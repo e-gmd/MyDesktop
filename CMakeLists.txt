@@ -5,7 +5,8 @@ project(MyDesktop VERSION 0.1 LANGUAGES CXX)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(Qt6 6.2 COMPONENTS Quick REQUIRED QuickControls2)
+find_package(Qt6 REQUIRED COMPONENTS Quick QuickControls2)
+find_package(Qt6 QUIET OPTIONAL_COMPONENTS WaylandCompositor)
 
 qt_add_executable(appMyDesktop
     main.cpp
@@ -15,20 +16,26 @@ qt_add_qml_module(appMyDesktop
     URI MyDesktop
     VERSION 1.0
     QML_FILES main.qml
-    QML_FILES
-    QML_FILES
-    QML_FILES
+
     RESOURCES images/icons/hanna.png
     RESOURCES images/wallpaper.png
-    QML_FILES qml/taskBar/TaskBar.qml
-    QML_FILES
-    QML_FILES qml/desktop/Desktop.qml qml/desktop/DesktopIcon.qml qml/desktop/Wallpaper.qml
-    QML_FILES qml/taskBar/Clock.qml
-    QML_FILES qml/taskBar/StartMenu.qml
-    SOURCES model/app.h
-    SOURCES model/appmanager.h model/appmanager.cpp
-    SOURCES controller/appcontroller.h controller/appcontroller.cpp
-    SOURCES model/applistmodel.h model/applistmodel.cpp
+
+    SOURCES  model/App/app.h model/App/applistmodel.cpp model/App/applistmodel.h
+    SOURCES service/App/appjsonserializer.cpp service/App/appjsonserializer.h service/App/appmanager.cpp service/App/appmanager.h service/App/appserializer.h
+    SOURCES controller/appcontroller.cpp controller/appcontroller.h
+    SOURCES model/File/filelistmodel.h model/File/filelistmodel.cpp
+    SOURCES controller/filecontroller.h controller/filecontroller.cpp
+    QML_FILES qml/RightClickMenu.qml
+QML_FILES qml/windows/FileExplorer.qml qml/windows/MyWindow.qml
+QML_FILES qml/desktop/Desktop.qml qml/desktop/DesktopIcon.qml qml/desktop/Wallpaper.qml
+QML_FILES qml/desktop/taskBar/Clock.qml qml/desktop/taskBar/StartMenu.qml qml/desktop/taskBar/TaskBar.qml
+QML_FILES qml/windows/ExplorerIcon.qml
+RESOURCES images/icons/file.png images/icons/folder.png
+QML_FILES qml/windows/FieldEditor.qml
+QML_FILES js/WindowManager.js
+QML_FILES qml/windows/ExplorerWindow.qml
+QML_FILES mainMac.qml
+
 )
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
@@ -42,10 +49,31 @@ set_target_properties(appMyDesktop PROPERTIES
     WIN32_EXECUTABLE TRUE
 )
 
+include(FetchContent)
+
+FetchContent_Declare(
+    json
+    GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG v3.12.0
+)
+
+FetchContent_MakeAvailable(json)
+
 target_link_libraries(appMyDesktop
     PRIVATE
     Qt6::Quick
-    Qt6::QuickControls2)
+    Qt6::QuickControls2
+    nlohmann_json::nlohmann_json)
+
+if(TARGET Qt6::WaylandCompositor)
+    message(STATUS ">>> Mode compositeur Wayland")
+    target_link_libraries(appMyDesktop PRIVATE Qt6::WaylandCompositor)
+    target_compile_definitions(appMyDesktop PRIVATE HAS_WAYLAND)
+    qt_target_qml_sources(appMyDesktop QML_FILES main.qml)
+else()
+    message(STATUS ">>> Mode sans Wayland (Mac)")
+    qt_target_qml_sources(appMyDesktop QML_FILES mainMac.qml)
+endif()
 
 include(GNUInstallDirs)
 install(TARGETS appMyDesktop

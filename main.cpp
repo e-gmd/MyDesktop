@@ -1,9 +1,19 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QtQml>
+
 
 #include <QLocale>
 #include <QTranslator>
 #include <QQuickStyle>
+
+#include "service/App/appmanager.h"
+#include "controller/appcontroller.h"
+#include "controller/filecontroller.h"
+#include "model/App/applistmodel.h"
+#include "model/File/filelistmodel.h"
+
 
 int main(int argc, char *argv[])
 {
@@ -23,11 +33,37 @@ int main(int argc, char *argv[])
 
     QQuickStyle::setStyle("Basic");
 
+    std::string appSavingFilePath = "save.json";
+    AppJsonSerializer serializer(appSavingFilePath);
+
+    AppManager appManager(&serializer);
+    AppController appController(appManager);
+    AppListModel appListModel(appManager);
+
+    FileController fileController;
+
 
     QQmlApplicationEngine engine;
-    const QUrl url(QStringLiteral("qrc:/MyDesktop/main.qml"));
+
+    engine.rootContext()->setContextProperty("appController", &appController);
+    engine.rootContext()->setContextProperty("appListModel", &appListModel);
+
+    QObject::connect(&appController,&AppController::appListChanged,
+        &appListModel,&AppListModel::refresh);
+
+
+    qmlRegisterType<FileListModel>("MyDesktop", 1, 0, "FileListModel");
+    engine.rootContext()->setContextProperty("fileController", &fileController);
+
+
+    #ifdef HAS_WAYLAND
+        const QUrl url(QStringLiteral("qrc:/MyDesktop/main.qml"));
+    #else
+        const QUrl url(QStringLiteral("qrc:/MyDesktop/mainMac.qml"));
+    #endif
+
     QObject::connect(
-        &engine,
+    &engine,
         &QQmlApplicationEngine::objectCreated,
         &app,
         [url](QObject *obj, const QUrl &objUrl) {
@@ -36,6 +72,8 @@ int main(int argc, char *argv[])
         },
         Qt::QueuedConnection);
     engine.load(url);
+
+
 
     return QGuiApplication::exec();
 }

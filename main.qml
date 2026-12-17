@@ -1,60 +1,72 @@
 import QtQuick
-import QtQuick.VirtualKeyboard
 import QtQuick.Window
+import QtWayland.Compositor
+import QtWayland.Compositor.XdgShell
 import "qml/desktop"
 
-Window {
-    id: root
 
-    visible: true
-    visibility: Window.FullScreen
+import "qml/windows"
 
-    width: 1280
-    height: 720
+WaylandCompositor {
+    id: comp
+    socketName: "mydesktop-0"
 
-    title: "MyDesktop"
+    WaylandOutput {
+        sizeFollowsWindow: true
 
-    color: "#202530"
+        window: Window {
+            visible: true
+            width: 1280
+            height: 720
+            color: "#101418"
 
-    Desktop{
-        anchors.fill: parent
+            Desktop{
+                     anchors.fill: parent
+                 }
+        }
+    }
+
+    XdgShell {
+        onToplevelCreated: (toplevel, xdgSurface) => {
+            chrome.createObject(desktop, {
+                shellSurface: xdgSurface,
+                toplevel: toplevel
+            })
+        }
+    }
+
+    Component {
+        id: chrome
+
+        MyWindow {
+            id: win
+
+            required property var shellSurface
+            required property var toplevel
+
+            title: toplevel.title
+            x: 50
+            y: 50
+            width: 640
+            height: 400
+
+            ShellSurfaceItem {
+                anchors.fill: parent
+                shellSurface: win.shellSurface
+                autoCreatePopupItems: true
+                onSurfaceDestroyed: win.destroy()
+            }
+
+            onActivated:
+                comp.defaultSeat.keyboardFocus = win.shellSurface.surface
+
+            onWidthChanged:
+                toplevel.sendResizing(Qt.size(width, height - 24))
+
+            onHeightChanged:
+                toplevel.sendResizing(Qt.size(width, height - 24))
+
+            Component.onCompleted: activated()
+        }
     }
 }
-
-
-// Window {
-//     id: window
-//     width: 640
-//     height: 480
-//     visible: true
-//     title: qsTr("Hello World")
-
-//     InputPanel {
-//         id: inputPanel
-//         z: 99
-//         x: 0
-//         y: window.height
-//         width: window.width
-
-//         states: State {
-//             name: "visible"
-//             when: inputPanel.active
-//             PropertyChanges {
-//                 target: inputPanel
-//                 y: window.height - inputPanel.height
-//             }
-//         }
-//         transitions: Transition {
-//             from: ""
-//             to: "visible"
-//             reversible: true
-//             ParallelAnimation {
-//                 NumberAnimation {
-//                     properties: "y"
-//                     duration: 250
-//                     easing.type: Easing.InOutQuad
-//                 }
-//             }
-//         }
-//     }
-// }

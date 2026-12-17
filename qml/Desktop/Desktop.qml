@@ -1,45 +1,123 @@
 import QtQuick 2.15
 import QtQuick.Controls
-import "../taskBar"
+import "taskBar"
+import ".."
+import "../windows"
+import QtQuick.Layouts
+
+import MyDesktop 1.0
+import "../../js/WindowManager.js" as WindowManager
+
 
 Item {
-
     id: desktop
 
-    Item {
-            id: desktopArea
+    anchors.fill: parent
 
-            anchors.fill: parent
-            anchors.bottomMargin: 65
+    property int spacing: 10
+    property int taskBarHeight: 65
+    readonly property string desktoppath: "/Users/emma/Desktop/testbench"
 
-            Wallpaper{
+    Wallpaper{
+        anchors.fill: parent
+        desktoppath: desktop.desktoppath
+    }
+
+    FileListModel {
+        id: desktopfolder
+
+        currentPath : desktop.desktoppath
+
+        Component.onCompleted: {
+            desktopfolder.setController(fileController)
+        }
+    }
+
+    StartMenu {
+        id: startMenu
+    }
+
+
+
+    GridLayout {
+        anchors.fill: parent
+        anchors.margins: spacing
+
+        columns: 2
+        rows: 2
+
+        columnSpacing: spacing
+        rowSpacing: spacing
+
+        // Fichiers à gauche
+        Rectangle {
+            color: "transparent"
+            radius: 8
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            GridView {
                 anchors.fill: parent
-            }
+                anchors.margins: 10
 
-            DesktopIcon {
-                anchors.fill: parent
+                model: desktopfolder
 
-                x: 30
-                y: 130
+                cellWidth: 100
+                cellHeight: 100
 
-                label: "Hanna"
-                iconSource: "../../images/icons/hanna.png"
+                delegate: DesktopIcon {
+                    itemid: filePath
+                    label: name
+                    type: "file"
                 }
-
-
-            StartMenu{
-                id : startMenu
-
             }
-
-
-            TaskBar{
-                anchors.bottom: parent.bottom
-                width: parent.width
-                startMenu: startMenu
-            }
-
-
         }
 
+        // Applications à droite
+        Rectangle {
+            color: "transparent"
+            radius: 8
+
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            Repeater {
+                model: appListModel
+
+                delegate: DesktopIcon {
+                    x: 20
+                    y: 20 + index * 100
+
+                    itemid: appId
+                    label: name
+                    type: "app"
+                    iconSource: iconPath
+                    visible: onDesktop
+
+                }
+            }
+        }
+
+        // TaskBar en bas
+        Rectangle {
+            color: "transparent"
+            radius: 8
+
+            Layout.columnSpan: 2
+            Layout.fillWidth: true
+            Layout.preferredHeight: taskBarHeight
+
+            TaskBar {
+                anchors.fill: parent
+                startMenu: startMenu
+
+                Clock {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.rightMargin: 100
+                }
+            }
+        }
+    }
 }
